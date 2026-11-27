@@ -1,6 +1,7 @@
 """Create and seed recipes.db. Run once after cloning: python init_db.py"""
 
 import sqlite3
+from werkzeug.security import generate_password_hash   # NEW
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS recipes (
@@ -15,7 +16,8 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE,
     email TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'user'
 );
 """
 
@@ -42,6 +44,7 @@ SEED = [
 
 connection = sqlite3.connect("recipes.db")
 connection.executescript(SCHEMA)
+
 existing = connection.execute("SELECT COUNT(*) FROM recipes").fetchone()[0]
 if existing == 0:
     connection.executemany(
@@ -53,4 +56,21 @@ if existing == 0:
     print(f"Created recipes.db and seeded {len(SEED)} recipes.")
 else:
     print(f"recipes.db already has {existing} recipes - nothing to do.")
+
+# NEW: seed a known test user if none exist
+user_count = connection.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+if user_count == 0:
+    password_hash = generate_password_hash("ownerpass")
+    connection.execute(
+        """
+        INSERT INTO users (username, email, password_hash, role)
+        VALUES (?, ?, ?, ?)
+        """,
+        ("owner1", "owner1@example.com", password_hash, "user"),
+    )
+    connection.commit()
+    print("Seeded test user owner1 / ownerpass")
+else:
+    print(f"users table already has {user_count} users - not seeding test user.")
+
 connection.close()
